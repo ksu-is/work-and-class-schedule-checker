@@ -16,13 +16,15 @@ ttk.Label(form, text="Schedule Entry").grid(
 
 ttk.Label(form, text="Entry type").grid(row=1, column=0, sticky="w")
 entry_type = ttk.Combobox(
-    form, values=("Work Shift", "Class"), state="readonly"
+    form,
+    values=("Work Shift", "Class", "Assignment Deadline"),
+    state="readonly",
 )
 entry_type.current(0)
 entry_type.grid(row=1, column=1, sticky="ew", padx=(12, 0), pady=4)
 
 fields = {}
-labels = ("Name", "Date (YYYY-MM-DD)", "Start time (HH:MM)", "End time (HH:MM)")
+labels = ("Name", "Date (YYYY-MM-DD)", "Start or due time (HH:MM)", "End time (HH:MM)")
 for row, label in enumerate(labels, start=2):
     ttk.Label(form, text=label).grid(row=row, column=0, sticky="w")
     fields[label] = ttk.Entry(form)
@@ -30,6 +32,18 @@ for row, label in enumerate(labels, start=2):
 
 entries = []
 status = tk.StringVar(value="0 entries added")
+
+
+def update_end_field(event):
+    end_field = fields["End time (HH:MM)"]
+    if entry_type.get() == "Assignment Deadline":
+        end_field.delete(0, tk.END)
+        end_field.state(["disabled"])
+    else:
+        end_field.state(["!disabled"])
+
+
+entry_type.bind("<<ComboboxSelected>>", update_end_field)
 
 
 def has_work_class_conflict(entry):
@@ -42,6 +56,14 @@ def has_work_class_conflict(entry):
     )
 
 
+def deadline_during_shift(entry):
+    return any(
+        shift["type"] == "Work Shift"
+        and shift["start"] <= entry["start"] < shift["end"]
+        for shift in entries
+    )
+
+
 def refresh_schedule():
     for row_id in schedule_table.get_children():
         schedule_table.delete(row_id)
@@ -49,13 +71,20 @@ def refresh_schedule():
     for entry in sorted(entries, key=lambda entry: entry["start"]):
         start = entry["start"]
         end = entry["end"]
-        conflict = "Work/class overlap" if has_work_class_conflict(entry) else ""
+        conflict = ""
+
+        if entry["type"] == "Assignment Deadline":
+            if deadline_during_shift(entry):
+                conflict = "Due during work shift"
+        elif has_work_class_conflict(entry):
+            conflict = "Work/class overlap"
+
         schedule_table.insert(
             "", "end",
             values=(
                 start.strftime("%Y-%m-%d"),
                 start.strftime("%H:%M"),
-                end.strftime("%H:%M"),
+                end.strftime("%H:%M") if end is not None else "",
                 entry["type"],
                 entry["name"],
                 conflict,
@@ -64,18 +93,21 @@ def refresh_schedule():
 
 
 def add_entry():
+    kind = entry_type.get()
     name = fields["Name"].get().strip()
     date = fields["Date (YYYY-MM-DD)"].get().strip()
-    start_text = fields["Start time (HH:MM)"].get().strip()
+    start_text = fields["Start or due time (HH:MM)"].get().strip()
     end_text = fields["End time (HH:MM)"].get().strip()
 
     if not name:
-        messagebox.showerror("Missing name", "Enter a name for the shift or class.")
+        messagebox.showerror("Missing name", "Enter a name for this entry.")
         return
 
     try:
         start = datetime.strptime(f"{date} {start_text}", "%Y-%m-%d %H:%M")
-        end = datetime.strptime(f"{date} {end_text}", "%Y-%m-%d %H:%M")
+        end = None
+        if kind != "Assignment Deadline":
+            end = datetime.strptime(f"{date} {end_text}", "%Y-%m-%d %H:%M")
     except ValueError:
         messagebox.showerror(
             "Invalid date or time",
@@ -83,14 +115,14 @@ def add_entry():
         )
         return
 
-    if end <= start:
+    if end is not None and end <= start:
         messagebox.showerror(
             "Invalid time range", "End time must be after start time."
         )
         return
 
     entries.append({
-        "type": entry_type.get(),
+        "type": kind,
         "name": name,
         "start": start,
         "end": end,
@@ -99,7 +131,8 @@ def add_entry():
     status.set(f"Added {name}. Total entries: {len(entries)}")
 
     for field in fields.values():
-        field.delete(0, tk.END)
+        if not field.instate(["disabled"]):
+            field.delete(0, tk.END)
 
 
 ttk.Button(form, text="Add Entry", command=add_entry).grid(
@@ -113,9 +146,9 @@ ttk.Label(form, text="Schedule").grid(
     row=8, column=0, columnspan=2, sticky="w", pady=(12, 4)
 )
 
-columns = ("Date", "Start", "End", "Type", "Name", "Conflict")
+columns = ("Date", "Start / Due", "End", "Type", "Name", "Conflict")
 schedule_table = ttk.Treeview(form, columns=columns, show="headings", height=7)
-for column, width in zip(columns, (100, 65, 65, 100, 160, 145)):
+for column, width in zip(columns, (100, 85, 65, 140, 160, 155)):
     schedule_table.heading(column, text=column)
     schedule_table.column(column, width=width, stretch=(column == "Name"))
 
