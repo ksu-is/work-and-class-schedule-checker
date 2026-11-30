@@ -8,6 +8,7 @@ window.title("Work and Class Schedule Checker")
 form = ttk.Frame(window, padding=16)
 form.pack(fill="both", expand=True)
 form.columnconfigure(1, weight=1)
+form.rowconfigure(9, weight=1)
 
 ttk.Label(form, text="Schedule Entry").grid(
     row=0, column=0, columnspan=2, sticky="w", pady=(0, 12)
@@ -29,6 +30,25 @@ for row, label in enumerate(labels, start=2):
 
 entries = []
 status = tk.StringVar(value="0 entries added")
+
+
+def refresh_schedule():
+    for row_id in schedule_table.get_children():
+        schedule_table.delete(row_id)
+
+    for entry in sorted(entries, key=lambda entry: entry["start"]):
+        start = entry["start"]
+        end = entry["end"]
+        schedule_table.insert(
+            "", "end",
+            values=(
+                start.strftime("%Y-%m-%d"),
+                start.strftime("%H:%M"),
+                end.strftime("%H:%M"),
+                entry["type"],
+                entry["name"],
+            ),
+        )
 
 
 def add_entry():
@@ -63,6 +83,7 @@ def add_entry():
         "start": start,
         "end": end,
     })
+    refresh_schedule()
     status.set(f"Added {name}. Total entries: {len(entries)}")
 
     for field in fields.values():
@@ -75,5 +96,21 @@ ttk.Button(form, text="Add Entry", command=add_entry).grid(
 ttk.Label(form, textvariable=status).grid(
     row=7, column=0, columnspan=2, sticky="w"
 )
+
+ttk.Label(form, text="Schedule").grid(
+    row=8, column=0, columnspan=2, sticky="w", pady=(12, 4)
+)
+
+columns = ("Date", "Start", "End", "Type", "Name")
+schedule_table = ttk.Treeview(form, columns=columns, show="headings", height=7)
+for column, width in zip(columns, (100, 65, 65, 100, 160)):
+    schedule_table.heading(column, text=column)
+    schedule_table.column(column, width=width, stretch=(column == "Name"))
+
+schedule_table.grid(row=9, column=0, columnspan=2, sticky="nsew")
+
+scrollbar = ttk.Scrollbar(form, orient="vertical", command=schedule_table.yview)
+scrollbar.grid(row=9, column=2, sticky="ns")
+schedule_table.configure(yscrollcommand=scrollbar.set)
 
 window.mainloop()
