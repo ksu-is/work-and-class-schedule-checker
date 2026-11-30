@@ -1,5 +1,5 @@
 import tkinter as tk
-from datetime import datetime
+from datetime import datetime, timedelta
 from tkinter import messagebox, ttk
 
 window = tk.Tk()
@@ -92,6 +92,33 @@ def refresh_schedule():
         )
 
 
+def refresh_weekly_hours():
+    hours_by_week = {}
+
+    for entry in entries:
+        if entry["type"] != "Work Shift":
+            continue
+
+        shift_date = entry["start"].date()
+        monday = shift_date - timedelta(days=shift_date.weekday())
+        duration = entry["end"] - entry["start"]
+        hours_by_week[monday] = (
+            hours_by_week.get(monday, timedelta()) + duration
+        )
+
+    weekly_hours.delete(0, tk.END)
+    if not hours_by_week:
+        weekly_hours.insert(tk.END, "No work shifts added yet.")
+        return
+
+    for monday, duration in sorted(hours_by_week.items()):
+        sunday = monday + timedelta(days=6)
+        hours = duration.total_seconds() / 3600
+        weekly_hours.insert(
+            tk.END, f"{monday:%Y-%m-%d} to {sunday:%Y-%m-%d}   {hours:.2f} hours"
+        )
+
+
 def add_entry():
     kind = entry_type.get()
     name = fields["Name"].get().strip()
@@ -128,6 +155,7 @@ def add_entry():
         "end": end,
     })
     refresh_schedule()
+    refresh_weekly_hours()
     status.set(f"Added {name}. Total entries: {len(entries)}")
 
     for field in fields.values():
@@ -158,4 +186,15 @@ scrollbar = ttk.Scrollbar(form, orient="vertical", command=schedule_table.yview)
 scrollbar.grid(row=9, column=2, sticky="ns")
 schedule_table.configure(yscrollcommand=scrollbar.set)
 
+ttk.Label(form, text="Weekly Work Hours").grid(
+    row=10, column=0, columnspan=2, sticky="w", pady=(12, 4)
+)
+weekly_hours = tk.Listbox(form, height=4)
+weekly_hours.grid(row=11, column=0, columnspan=2, sticky="ew")
+
+hours_scrollbar = ttk.Scrollbar(form, orient="vertical", command=weekly_hours.yview)
+hours_scrollbar.grid(row=11, column=2, sticky="ns")
+weekly_hours.configure(yscrollcommand=hours_scrollbar.set)
+
+refresh_weekly_hours()
 window.mainloop()
