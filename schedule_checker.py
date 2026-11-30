@@ -1,5 +1,6 @@
 import tkinter as tk
-from tkinter import ttk
+from datetime import datetime
+from tkinter import messagebox, ttk
 
 window = tk.Tk()
 window.title("Work and Class Schedule Checker")
@@ -20,10 +21,59 @@ entry_type.current(0)
 entry_type.grid(row=1, column=1, sticky="ew", padx=(12, 0), pady=4)
 
 fields = {}
-for row, label in enumerate(("Name", "Date (YYYY-MM-DD)", "Start time (HH:MM)",
-                             "End time (HH:MM)"), start=2):
+labels = ("Name", "Date (YYYY-MM-DD)", "Start time (HH:MM)", "End time (HH:MM)")
+for row, label in enumerate(labels, start=2):
     ttk.Label(form, text=label).grid(row=row, column=0, sticky="w")
     fields[label] = ttk.Entry(form)
     fields[label].grid(row=row, column=1, sticky="ew", padx=(12, 0), pady=4)
+
+entries = []
+status = tk.StringVar(value="0 entries added")
+
+
+def add_entry():
+    name = fields["Name"].get().strip()
+    date = fields["Date (YYYY-MM-DD)"].get().strip()
+    start_text = fields["Start time (HH:MM)"].get().strip()
+    end_text = fields["End time (HH:MM)"].get().strip()
+
+    if not name:
+        messagebox.showerror("Missing name", "Enter a name for the shift or class.")
+        return
+
+    try:
+        start = datetime.strptime(f"{date} {start_text}", "%Y-%m-%d %H:%M")
+        end = datetime.strptime(f"{date} {end_text}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        messagebox.showerror(
+            "Invalid date or time",
+            "Use YYYY-MM-DD for the date and 24-hour times like 14:30.",
+        )
+        return
+
+    if end <= start:
+        messagebox.showerror(
+            "Invalid time range", "End time must be after start time."
+        )
+        return
+
+    entries.append({
+        "type": entry_type.get(),
+        "name": name,
+        "start": start,
+        "end": end,
+    })
+    status.set(f"Added {name}. Total entries: {len(entries)}")
+
+    for field in fields.values():
+        field.delete(0, tk.END)
+
+
+ttk.Button(form, text="Add Entry", command=add_entry).grid(
+    row=6, column=0, columnspan=2, sticky="ew", pady=(12, 4)
+)
+ttk.Label(form, textvariable=status).grid(
+    row=7, column=0, columnspan=2, sticky="w"
+)
 
 window.mainloop()
