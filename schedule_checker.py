@@ -32,6 +32,16 @@ entries = []
 status = tk.StringVar(value="0 entries added")
 
 
+def has_work_class_conflict(entry):
+    other_type = {"Work Shift": "Class", "Class": "Work Shift"}.get(entry["type"])
+    return any(
+        other["type"] == other_type
+        and entry["start"] < other["end"]
+        and other["start"] < entry["end"]
+        for other in entries
+    )
+
+
 def refresh_schedule():
     for row_id in schedule_table.get_children():
         schedule_table.delete(row_id)
@@ -39,6 +49,7 @@ def refresh_schedule():
     for entry in sorted(entries, key=lambda entry: entry["start"]):
         start = entry["start"]
         end = entry["end"]
+        conflict = "Work/class overlap" if has_work_class_conflict(entry) else ""
         schedule_table.insert(
             "", "end",
             values=(
@@ -47,6 +58,7 @@ def refresh_schedule():
                 end.strftime("%H:%M"),
                 entry["type"],
                 entry["name"],
+                conflict,
             ),
         )
 
@@ -101,9 +113,9 @@ ttk.Label(form, text="Schedule").grid(
     row=8, column=0, columnspan=2, sticky="w", pady=(12, 4)
 )
 
-columns = ("Date", "Start", "End", "Type", "Name")
+columns = ("Date", "Start", "End", "Type", "Name", "Conflict")
 schedule_table = ttk.Treeview(form, columns=columns, show="headings", height=7)
-for column, width in zip(columns, (100, 65, 65, 100, 160)):
+for column, width in zip(columns, (100, 65, 65, 100, 160, 145)):
     schedule_table.heading(column, text=column)
     schedule_table.column(column, width=width, stretch=(column == "Name"))
 
